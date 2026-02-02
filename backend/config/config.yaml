@@ -1,55 +1,28 @@
-LMCC v4.1, file contract
-Generated: 2026-02-02T03:53:52Z
+pricing:
+  min_buffer_cents: 100
+  max_sales_tax_rate_pct: 0.115
+  other_fees_buffer_pct: 0.00
+  intl_fee_pct_default: 0.0165
 
-File: backend/config/config.yaml
-Language: yaml
-Estimated size target: 120 to 260 lines
-Owner: eng, ops
+snapshot:
+  stale_selective_minutes: 120
+  stale_global_minutes: 360
+  stale_action: SELL_STOP
 
-Role
-- Central configuration. Must include intl_fee_pct_default, stale_action SELL_STOP, scrape hourly_budget_variants, min_buffer_cents, and tax ceiling for strict mode.
+scrape:
+  hourly_budget_variants: 200
+  selection_policy: risk_scored
 
-Non negotiables that apply everywhere
-- Never enable selling if strict verifier says loss or thin buffer.
-- Always assume eBay international fee risk when buyer registered country is unknown at pricing time.
-- Fail closed on missing category mapping, missing oversize model, or schema drift.
-- Prefer UTC timestamps. Store *_at_utc, never local time.
-- Do not use SELECT *. Use explicit column lists and explicit mappings.
-- Parameterize all SQL. Sanitize all inputs.
-- Prefer created_at_utc, then posted_at_utc, never id for dates.
-- Fail fast on SQL errors. No silent fallbacks that change money results.
-- Log mismatches with stable error codes. Block deploy on zero counts, schema drift, or any enabled SKU with negative buffer.
+apply:
+  safe_idle_allow_zero_counts: false
+  idempotency_enabled: true
 
-What this file should do
-- Define the behavior, invariants, and boundaries for this component.
-- Provide enough detail that another engineer can implement correctly without guessing.
-- Define failure modes, statuses, and exactly what gets logged.
+schema:
+  snapshot_path: ci/schema_snapshot.sql
 
-What this file must not do
-- Must not invent buyer metadata that is unknown at listing time.
-- Must not “reduce risk” by removing worst case fees in strict mode.
-- Must not reimplement strict verifier logic inside the solver, keep separation.
+paths:
+  fees_yaml: backend/config/fees.yaml
 
-Inputs
-- Loaded by backend runtime
-
-Outputs
-- Config dict used by jobs and apply pipeline
-
-Should do
-- Pin intl_fee_pct_default: 0.0165
-- Pin stale_action: SELL_STOP
-- Define stale thresholds 120 and 360 minutes
-- Define hourly_budget_variants and log rotation math
-- Define min_buffer_cents and fail closed toggles
-
-Should not do
-- Must not allow disabling intl fee in strict mode
-- Must not include hourly_refresh_fraction knob
-
-Tests required
-- Config schema validation, load test
-
-Logging required
-- Log config hash at startup
-- Log any missing required key as fatal
+logging:
+  redact_emails: true
+  log_level: INFO
