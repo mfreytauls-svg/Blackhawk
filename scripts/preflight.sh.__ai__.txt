@@ -1,0 +1,13 @@
+LMCC v4.1, file contract
+Generated: 2026-02-02T00:00:00Z
+
+File: scripts/preflight.sh
+Language: shell
+Role:
+- Strict local/CI preflight gate for config validity, Python compile checks, and tests.
+
+Rules:
+- Fail fast with `set -euo pipefail`.
+- Validate YAML before test execution.
+- Run compile checks and pytest with deterministic exits.
+- No network calls or production side effects.

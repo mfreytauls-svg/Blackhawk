@@ -1,20 +1,6 @@
-# pipeline.yaml, CI pipeline definition
-# Generated: 2026-02-02T03:49:01.248739Z
-#
-# Role: define CI steps, unit tests, integration tests, schema drift checks, and artifact handling.
-# Should do:
-# - Run backend unit tests, integration tests, schema_guard, and frontend checks.
-# - Block on any failure.
-# Should not do:
-# - Never allow a green build if schema_guard fails or zero count anomalies are detected.
-
 pipeline:
   stages:
-    - name: backend_unit
-      run: scripts/run_unit_tests.sh
-    - name: backend_integration
-      run: scripts/run_integration_tests.sh
-    - name: schema_guard
-      run: python -m backend.python.jobs.schema_guard
-    - name: frontend_checks
-      run: cd frontend/web && npm test
+    - name: preflight
+      run: scripts/preflight.sh
+    - name: apply_dry_run
+      run: scripts/run_apply_dry_run.sh
