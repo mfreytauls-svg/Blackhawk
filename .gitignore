@@ -47,3 +47,7 @@ Tests required
 
 Logging required
 - None
+backend/.venv/
+backend/.pytest_cache/
+**/__pycache__/
+**/*.pyc
