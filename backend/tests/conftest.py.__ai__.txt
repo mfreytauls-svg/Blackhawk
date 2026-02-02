@@ -1,0 +1,12 @@
+LMCC v4.1, file contract
+Generated: 2026-02-02T00:00:00Z
+
+File: backend/tests/conftest.py
+Language: python
+Role:
+- Test collection safety hooks and shared lightweight fixtures.
+
+Rules:
+- Keep hooks deterministic and side-effect free.
+- Fail closed on zero collected tests.
+- Do not introduce network or filesystem mutation in shared hooks.

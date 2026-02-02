@@ -1,29 +1,30 @@
-"""
-test_schema_guard.py, schema drift integration tests
-Generated: 2026-02-02T03:49:01.248739Z
+from pathlib import Path
 
-Role
-Validates schema_guard queries information_schema and fails on missing required columns or type mismatches.
+import pytest
 
-Inputs and outputs
-- Assertions only.
+from python.jobs import schema_guard
 
-Hard constraints
-- May use ephemeral DB, must be deterministic.
 
-Do
-- Use a test DB schema fixture, assert failure on drift.
+class _FakeDB:
+    def __init__(self, schema_rows):
+        self._schema_rows = schema_rows
 
-Do not
-- Do not skip information_schema validation.
+    def fetch_information_schema(self):
+        return self._schema_rows
 
-Estimated implementation size
-- Target: ~340 lines (excluding tests, comments)
 
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+def test_schema_guard_passes_with_required_schema() -> None:
+    db = _FakeDB(schema_guard.EXPECTED_SCHEMA_MINIMAL)
+    schema_guard.validate_schema(db=db, expected_schema=schema_guard.EXPECTED_SCHEMA_MINIMAL, logger=None)
+
+
+def test_schema_guard_fails_fast_on_missing_column() -> None:
+    broken = dict(schema_guard.EXPECTED_SCHEMA_MINIMAL)
+    broken["variant_state"] = set(schema_guard.EXPECTED_SCHEMA_MINIMAL["variant_state"]) - {"current_qty"}
+    db = _FakeDB(broken)
+    with pytest.raises(schema_guard.SchemaDriftError, match="missing_column:variant_state.current_qty"):
+        schema_guard.validate_or_fatal(
+            db=db,
+            cfg={"schema": {"snapshot_path": str(Path(__file__).resolve().parents[3] / "ci" / "schema_snapshot.sql")}},
+            logger=None,
+        )

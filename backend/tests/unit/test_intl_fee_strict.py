@@ -1,29 +1,72 @@
-"""
-test_intl_fee_strict.py, intl fee strict inclusion tests
-Generated: 2026-02-02T03:49:01.248739Z
+from decimal import Decimal
 
-Role
-Proves strict verifier always includes intl fee cents and blocks proposals that would pass without it.
+from python.apply.strict_verifier import verify_proposal_strict
+from python.core.fee_schedule import FeeSchedule
+from python.core.math_cents import ceil_mul_pct_cents
 
-Inputs and outputs
-- Assertions only.
 
-Hard constraints
-- No DB, no network.
+def _fee_schedule() -> FeeSchedule:
+    return FeeSchedule(
+        {
+            "categories": {
+                "electronics": {
+                    "tiers": [{"up_to_fee_basis_cents": None, "fvf_pct": 0.10, "cap_cents": None}],
+                    "per_order_fee_cents": 0,
+                }
+            },
+            "defaults": {"require_mapping": True},
+        }
+    )
 
-Do
-- Test strict_break_even increases by ceil(fee_basis*0.0165).
 
-Do not
-- Do not skip rounding checks.
+def _base_cfg() -> dict:
+    return {
+        "pricing": {"min_buffer_cents": 50, "max_sales_tax_rate_pct": 0.10, "other_fees_buffer_pct": 0},
+        "shipping": {
+            "packaging_cents_default": 50,
+            "carriers": {"ups_ground": {"base_zone8_rate_cents": 1000, "ship_surcharge_buffer_cents_default": 100}},
+            "oversize": {"model_version": "v1", "fail_closed_without_model": True},
+        },
+        "reserves": {"defaults": {"reserve_pct_cost": 0.10, "reserve_pct_sale": 0.02, "expected_return_event_cents": 0}},
+    }
 
-Estimated implementation size
-- Target: ~260 lines (excluding tests, comments)
 
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+def test_strict_verifier_always_includes_intl_fee_at_0165() -> None:
+    proposal = {"proposed_price_cents": 8000, "proposed_qty": 1}
+    listing_state = {"currency": "USD", "category_key": "electronics", "ad_pct": 0.00, "carrier_hint": "ups_ground"}
+    snapshot = {
+        "dims": {"length_in": 10, "width_in": 8, "height_in": 6},
+        "weight_oz": 48,
+        "replacement_cost_cents": 2000,
+    }
+    cfg = _base_cfg()
+    decision = verify_proposal_strict(
+        proposal=proposal,
+        listing_state=listing_state,
+        snapshot=snapshot,
+        cfg=cfg,
+        fee_schedule=_fee_schedule(),
+    )
+    expected_intl = ceil_mul_pct_cents(decision.components["fee_basis_cents"], Decimal("0.0165"))
+    assert decision.components["intl_fee_cents"] == expected_intl
+
+
+def test_strict_verifier_ignores_config_override_for_intl_pct() -> None:
+    proposal = {"proposed_price_cents": 8000, "proposed_qty": 1}
+    listing_state = {"currency": "USD", "category_key": "electronics", "ad_pct": 0.00, "carrier_hint": "ups_ground"}
+    snapshot = {
+        "dims": {"length_in": 10, "width_in": 8, "height_in": 6},
+        "weight_oz": 48,
+        "replacement_cost_cents": 2000,
+    }
+    cfg = _base_cfg()
+    cfg["pricing"]["intl_fee_pct_default"] = 0.0
+    decision = verify_proposal_strict(
+        proposal=proposal,
+        listing_state=listing_state,
+        snapshot=snapshot,
+        cfg=cfg,
+        fee_schedule=_fee_schedule(),
+    )
+    expected_intl = ceil_mul_pct_cents(decision.components["fee_basis_cents"], Decimal("0.0165"))
+    assert decision.components["intl_fee_cents"] == expected_intl

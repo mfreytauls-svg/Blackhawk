@@ -1,29 +1,50 @@
-"""
-test_fee_schedule_fail_closed.py, fee schedule mapping tests
-Generated: 2026-02-02T03:49:01.248739Z
+import pytest
 
-Role
-Ensures missing category mapping triggers fail closed behavior, never a silent default.
+from python.core.fee_schedule import FeeSchedule, MissingCategoryMappingError
 
-Inputs and outputs
-- Assertions only.
 
-Hard constraints
-- No DB, no network.
+def _schedule() -> FeeSchedule:
+    return FeeSchedule(
+        {
+            "categories": {
+                "books": {
+                    "tiers": [
+                        {"up_to_fee_basis_cents": 10000, "fvf_pct": 0.12, "cap_cents": None},
+                        {"up_to_fee_basis_cents": None, "fvf_pct": 0.08, "cap_cents": 3000},
+                    ],
+                    "per_order_fee_cents": 0,
+                }
+            },
+            "defaults": {"require_mapping": True},
+        }
+    )
 
-Do
-- Test missing category_key returns fail closed flag.
 
-Do not
-- Do not allow fallback rates in production path.
+def test_missing_category_mapping_fails_closed() -> None:
+    with pytest.raises(MissingCategoryMappingError):
+        _schedule().fvf_for_category("unknown", 5000)
 
-Estimated implementation size
-- Target: ~240 lines (excluding tests, comments)
 
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+def test_tier_selection_uses_fee_basis_threshold() -> None:
+    sched = _schedule()
+    low = sched.fvf_for_category("books", 5000)
+    high = sched.fvf_for_category("books", 20000)
+    assert low["fvf_cents"] == 600  # 12% of 5000
+    assert high["fvf_cents"] == 1600  # 8% of 20000
+
+
+def test_cap_is_applied_when_tier_cap_exists() -> None:
+    schedule = FeeSchedule(
+        {
+            "categories": {
+                "capped": {
+                    "tiers": [{"up_to_fee_basis_cents": None, "fvf_pct": 0.50, "cap_cents": 900}],
+                    "per_order_fee_cents": 0,
+                }
+            },
+            "defaults": {"require_mapping": True},
+        }
+    )
+    result = schedule.fvf_for_category("capped", 5000)
+    assert result["fvf_cents"] == 900
+    assert result["cap_applied"] is True

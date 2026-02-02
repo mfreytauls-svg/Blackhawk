@@ -1,29 +1,63 @@
-"""
-test_stale_snapshot_sell_stop.py, snapshot sell stop tests
-Generated: 2026-02-02T03:49:01.248739Z
+from datetime import datetime, timedelta, timezone
 
-Role
-Ensures sell stop triggers at 120 minutes and global stop at 360 minutes and never uses freeze logic.
+from python.apply.apply_gate import _enforce_staleness_and_sell_stop
+from python.apply.status_codes import DecisionStatus
 
-Inputs and outputs
-- Assertions only.
 
-Hard constraints
-- No DB, no network.
+class _FakeDB:
+    def __init__(self) -> None:
+        self.sell_stops: list[tuple[int, str, str]] = []
 
-Do
-- Test per SKU thin buffer stop and global stop.
+    def record_sell_stop(self, *, variant_id: int, status: str, reason: str) -> None:
+        self.sell_stops.append((variant_id, status, reason))
 
-Do not
-- Do not accept freezing behavior.
 
-Estimated implementation size
-- Target: ~260 lines (excluding tests, comments)
+def test_global_sell_stop_triggers_when_snapshot_older_than_6h() -> None:
+    now = datetime(2026, 2, 2, 12, 0, tzinfo=timezone.utc)
+    latest_snapshot_batch = {"created_at_utc": now - timedelta(minutes=361)}
+    proposals = [{"variant_id": 1}, {"variant_id": 2}]
+    db = _FakeDB()
 
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+    result = _enforce_staleness_and_sell_stop(
+        db=db,
+        cfg={"pricing": {"min_buffer_cents": 100}},
+        latest_snapshot_batch=latest_snapshot_batch,
+        proposals=proposals,
+        now_utc=now,
+    )
+    assert result["global_sell_stop"] is True
+    assert len(db.sell_stops) == 2
+    assert all(stop[1] == DecisionStatus.STALE_SNAPSHOT_SELL_STOP.value for stop in db.sell_stops)
+
+
+def test_selective_sell_stop_triggers_when_snapshot_older_than_2h() -> None:
+    now = datetime(2026, 2, 2, 12, 0, tzinfo=timezone.utc)
+    latest_snapshot_batch = {"created_at_utc": now - timedelta(minutes=121)}
+    proposals = [
+        {
+            "variant_id": 1,
+            "variant_state": {"current_price_cents": 1000, "last_known_strict_break_even_cents": 950},
+        },
+        {
+            "variant_id": 2,
+            "variant_state": {"current_price_cents": 1400, "last_known_strict_break_even_cents": 1000},
+        },
+    ]
+    db = _FakeDB()
+
+    result = _enforce_staleness_and_sell_stop(
+        db=db,
+        cfg={"pricing": {"min_buffer_cents": 100}},
+        latest_snapshot_batch=latest_snapshot_batch,
+        proposals=proposals,
+        now_utc=now,
+    )
+    assert result["global_sell_stop"] is False
+    assert result["selective_sell_stop_variant_ids"] == [1]
+    assert db.sell_stops == [
+        (
+            1,
+            DecisionStatus.THIN_BUFFER_SELL_STOP.value,
+            "snapshot_age_minutes_gt_120_thin_buffer",
+        )
+    ]

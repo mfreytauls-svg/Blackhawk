@@ -1,29 +1,66 @@
-"""
-test_apply_gate_blocks_negative_enablement.py, deploy block tests
-Generated: 2026-02-02T03:49:01.248739Z
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-Role
-Ensures apply_gate refuses any apply plan that would enable a SKU with negative buffer, and sets qty 0 with THIN_BUFFER_SELL_STOP.
+import pytest
 
-Inputs and outputs
-- Assertions only.
+from python.apply.apply_gate import ApplyGateFatal, run_apply_gate
+from python.apply.strict_verifier import StrictDecision
+from python.apply.status_codes import DecisionStatus
+from python.jobs.schema_guard import EXPECTED_SCHEMA_MINIMAL
 
-Hard constraints
-- No network.
 
-Do
-- Test proposed_price < strict_break_even + min_buffer triggers sell stop and blocks apply.
+class _FakeDB:
+    def __init__(self, snapshot_created_at_utc: datetime) -> None:
+        self.snapshot_created_at_utc = snapshot_created_at_utc
+        self.sell_stops = []
 
-Do not
-- Do not allow partial apply when any SKU violates invariant.
+    def fetch_information_schema(self):
+        return EXPECTED_SCHEMA_MINIMAL
 
-Estimated implementation size
-- Target: ~320 lines (excluding tests, comments)
+    def get_latest_snapshot_batch(self):
+        return {"created_at_utc": self.snapshot_created_at_utc}
 
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+    def record_sell_stop(self, *, variant_id, status, reason):
+        self.sell_stops.append((variant_id, status, reason))
+
+
+def _cfg() -> dict:
+    repo_root = Path(__file__).resolve().parents[3]
+    return {
+        "schema": {"snapshot_path": str(repo_root / "ci" / "schema_snapshot.sql")},
+        "pricing": {"min_buffer_cents": 100},
+    }
+
+
+def test_apply_gate_aborts_on_negative_buffer_enablement_attempt() -> None:
+    now = datetime(2026, 2, 2, 12, 0, tzinfo=timezone.utc)
+    db = _FakeDB(snapshot_created_at_utc=now - timedelta(minutes=30))
+    proposals = [
+        {
+            "variant_id": 101,
+            "proposed_price_cents": 1000,
+            "proposed_qty": 3,
+            "listing_state": {},
+            "snapshot": {},
+        }
+    ]
+
+    def _strict_negative(*_args, **_kwargs) -> StrictDecision:
+        return StrictDecision(
+            strict_break_even_cents=1200,
+            buffer_cents=-200,
+            decision_status=DecisionStatus.STRICT_REJECT_NEGATIVE_BUFFER.value,
+            decision_reason="NEGATIVE_BUFFER",
+            components={},
+            calc_at_utc=now,
+        )
+
+    with pytest.raises(ApplyGateFatal, match="negative-buffer enablement attempt"):
+        run_apply_gate(
+            run_id="run-neg-1",
+            db=db,
+            cfg=_cfg(),
+            proposals=proposals,
+            now_utc=now,
+            strict_verify_fn=_strict_negative,
+        )

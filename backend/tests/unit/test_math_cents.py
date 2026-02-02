@@ -109,17 +109,16 @@ def test_ceil_pct_cents_validation():
     with pytest.raises(MoneyMathError, match="basis_cents must be int"):
         ceil_pct_cents(100.5, Decimal("0.15"))
     
-    with pytest.raises(MoneyMathError, match="pct must be Decimal or str"):
-        ceil_pct_cents(100, 0.15)  # float not allowed
+    assert ceil_pct_cents(100, 0.15) == 15  # float input is normalized via Decimal(str(...))
     
     with pytest.raises(MoneyMathError, match="pct must be nonnegative"):
         ceil_pct_cents(100, Decimal("-0.15"))
     
-    with pytest.raises(MoneyMathError, match="pct cannot be NaN"):
+    with pytest.raises(MoneyMathError, match="pct must be a finite decimal"):
         ceil_pct_cents(100, Decimal("NaN"))
     
-    with pytest.raises(MoneyMathError, match="pct cannot be Infinity"):
+    with pytest.raises(MoneyMathError, match="pct must be a finite decimal"):
         ceil_pct_cents(100, Decimal("Infinity"))
     
-    with pytest.raises(MoneyMathError, match="pct must be a valid decimal string"):
+    with pytest.raises(MoneyMathError, match="pct must be decimal-like"):
         ceil_pct_cents(100, "not a number")

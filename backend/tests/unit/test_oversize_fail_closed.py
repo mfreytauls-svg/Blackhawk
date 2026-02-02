@@ -1,29 +1,26 @@
-"""
-test_oversize_fail_closed.py, oversize shipping fail closed tests
-Generated: 2026-02-02T03:49:01.248739Z
+from python.apply.status_codes import DecisionStatus
+from python.core.shipping_estimator import estimate_outbound_ship_cents_strict
 
-Role
-Ensures oversize implied dims without model lead to qty 0 and UNPRICEABLE_OVERSIZE_NO_MODEL.
 
-Inputs and outputs
-- Assertions only.
-
-Hard constraints
-- No DB, no network.
-
-Do
-- Test dims that cross oversize threshold produce fail closed.
-
-Do not
-- Do not allow oversize to pass with default buffer.
-
-Estimated implementation size
-- Target: ~240 lines (excluding tests, comments)
-
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+def test_oversize_without_model_fails_closed() -> None:
+    shipping_cfg = {
+        "packaging_cents_default": 50,
+        "carriers": {
+            "ups_ground": {
+                "base_zone8_rate_cents": 1200,
+                "ship_surcharge_buffer_cents_default": 500,
+                "oversize_surcharge_buffer_cents": 1500,
+                "oversize_rules": {"length_plus_girth_max_in": 130},
+            }
+        },
+        "oversize": {"fail_closed_without_model": True},  # model_version intentionally missing
+    }
+    result = estimate_outbound_ship_cents_strict(
+        dims={"length_in": 80, "width_in": 20, "height_in": 20},
+        weight_oz=100,
+        carrier_hint="ups_ground",
+        shipping_cfg=shipping_cfg,
+        logger=None,
+    )
+    assert result["ok"] is False
+    assert result["status"] == DecisionStatus.UNPRICEABLE_OVERSIZE_NO_MODEL.value
