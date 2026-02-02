@@ -1,0 +1,9 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/backend/migrations/20260201_0001_add_apply_decisions.sql
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: SQL migration 20260201_0001_add_apply_decisions.sql. Create/alter tables and indexes required by LMCC v4.1 without data loss.
+Required outcomes (align to plan): apply_decisions table with full cents breakdown + indexes; sku_category_map table; snapshot_batches fields (catalog_size, rotation_hours) as needed; variant_state columns for last_known_strict_* and status fields.
+Must do: use explicit DDL, add indexes for query patterns, include foreign keys where safe; be idempotent where possible (IF NOT EXISTS or guarded checks); store DATETIME as UTC in *_utc columns.
+Must not do: drop columns/tables without rollback notes; change semantics silently.
+Debugging: migrations/README.md must include backfill and rollback; CI drift check must compare information_schema to expected.

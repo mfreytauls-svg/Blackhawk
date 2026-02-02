@@ -1,0 +1,11 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/backend/python/core/pricing_solver.py
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: produce Proposal objects (price+qty intent) using snapshots. Solver is pure compute and never calls eBay.
+Required public API:
+ - class Proposal(dataclass): sku, variant_id, proposed_price_cents, proposed_qty, fee_basis_cents, estimated_fees, estimated_ship, reserves_cents, expected_buffer_cents, snapshot_batch_id, snapshot_created_at_utc
+ - def compute_proposals(*, now_utc, latest_snapshots: list, variant_state: list, config: dict, fee_schedule, reserves_cfg, shipping_cfg, logger) -> list[Proposal]
+Must do: use snapshot created_at_utc for recency; include explicit breakdown fields for logging; remain deterministic; never embed strict verifier logic.
+Must not do: decide sell-stop statuses; import apply.strict_verifier; use id for ordering.
+Debugging: emit per-proposal trace logs that can be compared against strict verifier outputs; validate by dry-run diffing expected_buffer vs strict buffer.

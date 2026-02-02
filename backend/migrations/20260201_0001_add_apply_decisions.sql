@@ -1,0 +1,12 @@
+-- 20260201_0001_add_apply_decisions.sql
+-- Generated: 2026-02-02T03:49:01.248739Z
+--
+-- Role: add tables for apply decisions and audit logs.
+-- Must include:
+-- - apply_decisions table with proposal_price_cents, strict_break_even_cents, buffer_cents, status_code, created_at_utc
+-- - apply_events table for idempotent apply attempts, with unique keys to prevent double apply
+-- - indexes on created_at_utc and variant_id, listing_id if used
+-- Should do:
+-- - Use InnoDB, utf8mb4, and explicit FK references if base tables exist.
+-- Should not do:
+-- - No implicit defaults for UTC columns, set explicitly in code and DB where appropriate.

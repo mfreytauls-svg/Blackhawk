@@ -1,0 +1,9 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/backend/config/shipping.yaml
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: shipping estimator parameters, buffers, carrier rules, oversize model versioning.
+Required keys: packaging_cents_default; carriers.<carrier>.ship_surcharge_buffer_cents_default; oversize.model_version; oversize.fail_closed_without_model=true; oversize rules fields used by estimator.
+Must do: keep all buffers explicit in cents; ensure oversize rules are complete for any carrier used.
+Must not do: allow oversize pricing without a model when fail_closed_without_model is true.
+Debugging: oversize_model_validator must fail CI if required artifacts are missing.

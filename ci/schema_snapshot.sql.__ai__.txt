@@ -1,0 +1,9 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/ci/schema_snapshot.sql
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: canonical schema snapshot used by CI to detect drift.
+Required content: SQL that represents expected tables/columns/types/indexes relied on by code, especially *_utc timestamps and apply_decisions breakdown columns.
+Must do: stay synchronized with migrations; used by schema_guard tests.
+Must not do: include environment-specific noise.
+Debugging: update only with migration notes; drift should be actionable (expected vs actual).

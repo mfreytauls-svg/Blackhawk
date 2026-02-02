@@ -1,0 +1,21 @@
+{
+  "__LMCC_FILE_DOC__": {
+    "title": "frontend/web/package.json, web project manifest",
+    "generated_utc": "2026-02-02T03:49:01.248739Z",
+    "role": "Defines JS dependencies, scripts, and build tooling for the web UI.",
+    "do": [
+      "Keep scripts for dev, build, test, lint.",
+      "Pin versions where feasible.",
+      "Keep build reproducible."
+    ],
+    "dont": [
+      "Do not store secrets in package.json.",
+      "Do not add postinstall scripts that mutate environment."
+    ],
+    "constraints": [
+      "Must remain valid JSON.",
+      "No comments."
+    ],
+    "note": "Replace this doc object with real configuration when implementing. Keep JSON valid at all times."
+  }
+}

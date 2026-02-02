@@ -1,0 +1,22 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+
+You are implementing backend/python/apply/strict_verifier.py. This module is the independent, pessimistic authority that can only block unsafe proposals. It MUST NOT import pricing_solver. It may import only shared primitives: core/math_cents, core/fee_schedule, core/fee_model, core/tax_model, core/reserves, core/shipping_estimator, apply/status_codes, observability/logger.
+
+Required API:
+- class StrictDecision(TypedDict|dataclass): strict_break_even_cents:int; buffer_cents:int; decision_status:str; decision_reason:str; components:dict[str,int]; calc_at_utc:datetime
+- verify_proposal_strict(proposal, listing_state, snapshot, cfg) -> StrictDecision
+
+Must do:
+- Treat all money as integer cents; use ceil for every pct component.
+- Always assume intl fee risk in strict path: intl_fee_pct_default=0.0165 applied to fee_basis_cents.
+- Compute fee_basis_cents explicitly; pull ad_pct from listing_state, never config defaults.
+- Apply fee schedule by category_key with tiers and caps; if mapping missing, fail closed with REQUIRES_CATEGORY_MAP and qty intent must become 0 upstream.
+- Shipping: include packaging + carrier surcharge buffers; if oversize implied and model missing, fail closed UNPRICEABLE_OVERSIZE_NO_MODEL.
+- Tax: apply max_sales_tax_rate_pct pessimistically.
+- Reserves: dual-basis EXACT formula (cost basis vs sale basis + expected_return_event_cents).
+
+Must not do:
+- No best-guess when any required field missing (dims/weight, currency, mapping, schema inputs). No float math. No “solver agreed” shortcuts.
+
+Debugging:
+- Log a structured JSON record per decision including every cents component and the final status/reason. Include explicit failure codes for missing mapping, oversize, missing dims/weight, non-USD, and negative/thin buffer. Validate with unit tests: intl always on, tier/cap behavior, reserves edge cases, oversize fail-closed.

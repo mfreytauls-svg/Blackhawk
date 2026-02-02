@@ -1,0 +1,9 @@
+-- 20260201_0002_add_category_map.sql
+-- Generated: 2026-02-02T03:49:01.248739Z
+--
+-- Role: add category mapping tables and constraints.
+-- Must include:
+-- - category_fee_map table keyed by category_key, contains fvf_pct and optional tiers and caps
+-- - sku_category_map table mapping sku to category_key, enforced where possible
+-- - indexes for sku lookups
+-- Fail closed behavior is enforced in code, but schema should support fast detection of missing mappings.

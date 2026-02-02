@@ -1,0 +1,20 @@
+{
+  "__LMCC_FILE_DOC__": {
+    "title": "frontend/web/tsconfig.json, TypeScript compiler config",
+    "generated_utc": "2026-02-02T03:49:01.248739Z",
+    "role": "Defines TS compiler settings, strictness, module resolution.",
+    "do": [
+      "Keep strict true.",
+      "Use consistent module resolution and path aliases if needed."
+    ],
+    "dont": [
+      "Do not disable strictness to silence errors.",
+      "Do not rely on implicit any."
+    ],
+    "constraints": [
+      "Must remain valid JSON.",
+      "No comments."
+    ],
+    "note": "Replace this doc object with real configuration when implementing. Keep JSON valid at all times."
+  }
+}

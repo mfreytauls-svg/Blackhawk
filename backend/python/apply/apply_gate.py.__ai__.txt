@@ -1,0 +1,23 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+
+You are implementing backend/python/apply/apply_gate.py. This is the final authority that decides whether to push updates to eBay. It orchestrates schema validation, snapshot staleness sell-stops, strict verification, idempotent apply logging, and eBay API calls. Treat any unsafe enablement attempt as a fatal release-blocking error.
+
+Allowed deps: jobs/schema_guard, apply/strict_verifier, apply/status_codes, integrations/ebay_client, observability/logger, core/* utilities.
+
+Required functions:
+- run_apply_gate(run_id:str, db, cfg, proposals:list[Proposal]) -> dict summary
+- _enforce_staleness_and_sell_stop(db, cfg, latest_snapshot_batch) -> None
+- _apply_one_variant(db, cfg, proposal, strict_decision) -> None
+
+Must do (ordering is strict):
+1) schema_guard.validate_or_fatal(db) BEFORE any reads/writes beyond schema queries.
+2) Load latest COMPLETE snapshot_batch and listing state by variant, ordered by created_at_utc (fallback posted_at_utc), never id.
+3) Staleness: if age_minutes>360, global sell-stop qty=0, status STALE_SNAPSHOT_SELL_STOP, and abort all price updates. Else if age_minutes>120, selective sell-stop for thin-buffer using last_known_strict_break_even_cents + min_buffer_cents.
+4) For each proposal, call strict_verifier. If decision not PASS, force qty=0 and persist status/reason.
+5) Deploy-block: if any variant would be set qty>0 while strict buffer_cents<0, abort entire run as fatal.
+6) Apply to eBay only for PASS: update price+qty, record apply_decisions with full cents breakdown, update variant_state, all within transactions. Retries must be idempotent.
+7) Handle 429 with bounded exponential backoff. Fail fast on SQL errors.
+
+Must not do: never apply prices on strict fail, never freeze stale data with qty>0, never skip schema drift, never SELECT *.
+
+Debugging: emit structured logs per variant decision and a final run summary (counts by status, sell-stop counts, and any fatals). Guard against unexpected zero counts unless cfg safe-idle explicitly allows it.

@@ -1,0 +1,9 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/frontend/web/src/App.tsx
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: frontend root UI. It must present statuses, decisions, and allow safe operator workflows. No pricing math here.
+Required behavior: fetch read-only endpoints (to be defined) for variant_state and recent apply_decisions; render status badges; show strict buffer and breakdown as delivered by backend; provide filters for sell-stop reasons.
+Must do: treat backend as source of truth; display UTC times explicitly; handle 401/403/429/500 with clear UI states; never enable actions while data invalid.
+Must not do: implement fee math, strict verifier, or any money policy; never guess category mappings.
+Debugging: log client-side request ids; add simple tests for rendering sell-stop states.

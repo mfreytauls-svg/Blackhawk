@@ -1,0 +1,9 @@
+-- 20260201_0003_add_snapshot_rotation_fields.sql
+-- Generated: 2026-02-02T03:49:01.248739Z
+--
+-- Role: add snapshot metadata fields needed for rotation accounting and sell stop enforcement.
+-- Must include:
+-- - snapshot_batches.created_at_utc, status, chosen_count, catalog_size, estimated_rotation_hours
+-- - per variant fields for last_snapshot_at_utc, last_snapshot_age_minutes
+-- Should do:
+-- - Index by created_at_utc and status for ops queries.

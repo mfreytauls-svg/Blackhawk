@@ -1,0 +1,12 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/backend/python/observability/logger.py
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: structured JSON logging with stable codes, redaction, and context fields used across jobs.
+Required public API:
+ - class Logger: def info(self, code: str, msg: str, **fields): ... (same for warning/error)
+ - def redact(value: str) -> str
+ - def with_context(logger, **ctx) -> object
+Must do: enforce redact_emails; always include run_id where applicable; log cents breakdown fields for apply decisions; support deterministic log schemas.
+Must not do: print raw PII; swallow exceptions.
+Debugging: provide a validator for required fields per code family (EWD-APPLY, EWD-SNAP, EWD-FEE, EWD-SHIP).

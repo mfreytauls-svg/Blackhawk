@@ -1,0 +1,11 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/backend/python/jobs/schema_guard.py
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: hard gate that validates DB schema via information_schema before snapshot or apply jobs.
+Required public API:
+ - def validate_schema(*, db, expected_schema: dict, logger) -> None
+ - def load_expected_schema(schema_snapshot_sql_path: str) -> dict  # or parse a static mapping
+Must do: verify tables/columns/types/nullability and required indexes where relied upon; fail fast on drift; log expected vs actual.
+Must not do: allow job to continue; use SELECT *; rely on id for recency.
+Debugging: emit EWD-APPLY-040 style schema drift codes; integration test must prove missing column stops before any update.

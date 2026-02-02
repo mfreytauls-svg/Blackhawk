@@ -1,0 +1,6 @@
+# backend/requirements-dev.txt
+# Generated: 2026-02-02T03:49:01.248739Z
+# Role: dev and test deps for backend.
+# Do: pin versions, include pytest, mypy, ruff or equivalent if used.
+# Do not: ship these to production runtime image.
+

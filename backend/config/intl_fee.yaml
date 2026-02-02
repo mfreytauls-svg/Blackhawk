@@ -1,0 +1,18 @@
+# intl_fee.yaml, international fee risk model
+# Generated: 2026-02-02T03:49:01.248739Z
+#
+# Role: define international fee assumptions used by strict verifier and optionally solver.
+# Invariant: when buyer registered country is unknown at pricing time, strict verifier must assume intl fee applies.
+# Fee is computed as ceil(fee_basis_cents * pct_default).
+# fee_basis_cents is total amount of the sale basis used for fees, as defined in fee_model.py.
+# 
+# Should do:
+# - Keep pct_default as 0.0165 unless eBay changes published fee language.
+# - Always apply in strict verifier.
+# 
+# Should not do:
+# - Never gate intl fee on ship-to address alone.
+
+intl_fee:
+  pct_default: 0.0165
+  assume_applies_when_buyer_country_unknown: true

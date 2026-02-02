@@ -1,0 +1,14 @@
+# pyproject.toml, backend packaging and tooling
+# Generated: 2026-02-02T03:49:01.248739Z
+#
+# Role: define Python packaging, dependencies, tooling configs, and test commands.
+# Do: keep Python pinned, lock lint and format rules, run unit and integration tests in CI.
+# Do not: add runtime behavior here beyond standard tool configuration.
+# Constraints: Python 3.12, deterministic installs, CI must fail on any test failure.
+
+[project]
+name = "lmcc_v4_1"
+version = "0.0.0"
+requires-python = ">=3.12"
+
+# Replace with real dependencies during implementation.

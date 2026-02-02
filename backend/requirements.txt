@@ -1,0 +1,6 @@
+# backend/requirements.txt
+# Generated: 2026-02-02T03:49:01.248739Z
+# Role: runtime deps for backend.
+# Do: pin versions, keep minimal.
+# Do not: include dev only deps here.
+

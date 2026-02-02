@@ -1,0 +1,12 @@
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/backend/python/apply/status_codes.py
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: single authoritative enum/constants for decision statuses and reason codes persisted to DB and emitted in logs/metrics.
+Required contents:
+ - class DecisionStatus(str, Enum): OK_APPLIED, REQUIRES_CATEGORY_MAP, UNPRICEABLE_OVERSIZE_NO_MODEL, UNPRICEABLE_MISSING_DIMS, STALE_SNAPSHOT_SELL_STOP, THIN_BUFFER_SELL_STOP, STRICT_REJECT_NEGATIVE_BUFFER, APPLY_BLOCK_SCHEMA_DRIFT, APPLY_BLOCK_ZERO_COUNTS
+ - def is_sell_stop(status: str) -> bool
+ - def is_block(status: str) -> bool
+Must do: keep names stable; include docstrings describing when each applies; ensure no business logic beyond classification helpers.
+Must not do: import any money math modules; change semantics without updating docs/spec and tests.
+Debugging: include a mapping of status->expected log code family (EWD-APPLY/EWD-FEE/EWD-SHIP) for consistent instrumentation.
