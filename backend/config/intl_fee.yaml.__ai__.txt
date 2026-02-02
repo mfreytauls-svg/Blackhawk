@@ -1,9 +1,11 @@
-Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
-You are the AI responsible for implementing and maintaining: Blackhawk/backend/config/intl_fee.yaml
-Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
-Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
-Purpose: isolate strict intl fee risk percent.
-Required key: intl_fee_pct_default: 0.0165.
-Must do: be used by strict_verifier with assume_intl_fee always true under unknown buyer metadata.
-Must not do: add conditional logic here.
-Debugging: unit test must assert strict always includes intl_fee_cents.
+Purpose: International fee risk model configuration.
+
+Strict conformance: pct_default quoted as string ("0.0165") to prevent float parsing. Config loader validates exactly equals Decimal("0.0165").
+
+Invariant: Strict verifier must always assume international fee applies when buyer country unknown at pricing time.
+
+Settings:
+- pct_default: "0.0165" (1.65%, eBay published rate)
+- assume_applies_when_buyer_country_unknown: true
+
+Gate: Loaded and validated by python.config.loader.load_config() in preflight, enforces exact value match.

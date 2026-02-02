@@ -1,8 +1,8 @@
 pricing:
   min_buffer_cents: 100
-  max_sales_tax_rate_pct: 0.115
-  other_fees_buffer_pct: 0.00
-  intl_fee_pct_default: 0.0165
+  max_sales_tax_rate_pct: "0.115"
+  other_fees_buffer_pct: "0.00"
+  intl_fee_pct_default: "0.0165"
 
 snapshot:
   stale_selective_minutes: 120

@@ -109,8 +109,6 @@ def test_ceil_pct_cents_validation():
     with pytest.raises(MoneyMathError, match="basis_cents must be int"):
         ceil_pct_cents(100.5, Decimal("0.15"))
     
-    assert ceil_pct_cents(100, 0.15) == 15  # float input is normalized via Decimal(str(...))
-    
     with pytest.raises(MoneyMathError, match="pct must be nonnegative"):
         ceil_pct_cents(100, Decimal("-0.15"))
     
@@ -122,3 +120,19 @@ def test_ceil_pct_cents_validation():
     
     with pytest.raises(MoneyMathError, match="pct must be decimal-like"):
         ceil_pct_cents(100, "not a number")
+
+
+def test_ceil_pct_cents_float_rejected():
+    """Test that float percentage values are rejected fail-closed."""
+    with pytest.raises(MoneyMathError, match="pct must not be float"):
+        ceil_pct_cents(100, 0.05)
+    
+    with pytest.raises(MoneyMathError, match="pct must not be float"):
+        ceil_pct_cents(100, 0.15)
+    
+    with pytest.raises(MoneyMathError, match="pct must not be float"):
+        ceil_pct_cents(10000, 0.0165)
+    
+    # Verify Decimal and string still work
+    assert ceil_pct_cents(100, Decimal("0.05")) == 5
+    assert ceil_pct_cents(100, "0.05") == 5

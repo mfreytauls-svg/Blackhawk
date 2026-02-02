@@ -9,17 +9,20 @@ class MoneyMathError(Exception):
     """Custom exception for money math errors."""
 
 
-def _to_decimal_pct(pct: Decimal | str | float | int) -> Decimal:
+def _to_decimal_pct(pct: Decimal | str | int) -> Decimal:
+    if isinstance(pct, float):
+        raise MoneyMathError(f"pct must not be float (use Decimal or str), got {pct!r}")
+    
     if isinstance(pct, Decimal):
         pct_decimal = pct
-    elif isinstance(pct, (str, int, float)):
+    elif isinstance(pct, (str, int)):
         # str() avoids binary float accumulation leaking into Decimal context.
         try:
             pct_decimal = Decimal(str(pct))
         except (InvalidOperation, ValueError) as exc:
             raise MoneyMathError(f"pct must be decimal-like, got {pct!r}") from exc
     else:
-        raise MoneyMathError(f"pct must be Decimal, str, int, or float, got {type(pct).__name__}")
+        raise MoneyMathError(f"pct must be Decimal, str, or int, got {type(pct).__name__}")
 
     if pct_decimal.is_nan() or pct_decimal.is_infinite():
         raise MoneyMathError("pct must be a finite decimal")
@@ -76,7 +79,7 @@ def safe_int(s: object, field: str) -> int:
     raise MoneyMathError(f"{field} must be int-like, got {type(s).__name__}")
 
 
-def ceil_mul_pct_cents(basis_cents: int, pct: Decimal | str | float | int) -> int:
+def ceil_mul_pct_cents(basis_cents: int, pct: Decimal | str | int) -> int:
     """Return ceil(basis_cents * pct) using Decimal math."""
     if not isinstance(basis_cents, int):
         raise MoneyMathError(f"basis_cents must be int, got {type(basis_cents).__name__}")
@@ -88,6 +91,6 @@ def ceil_mul_pct_cents(basis_cents: int, pct: Decimal | str | float | int) -> in
     return int(result)
 
 
-def ceil_pct_cents(basis_cents: int, pct: Decimal | str | float | int) -> int:
+def ceil_pct_cents(basis_cents: int, pct: Decimal | str | int) -> int:
     """Backward-compatible alias for ceil_mul_pct_cents."""
     return ceil_mul_pct_cents(basis_cents, pct)

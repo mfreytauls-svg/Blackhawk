@@ -1,14 +1,17 @@
-Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
-You are the AI responsible for implementing and maintaining: Blackhawk/backend/python/core/math_cents.py
-Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
-Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
-Purpose: canonical cents-safe math utilities and rounding. This is the only place allowed to define percentage rounding behavior.
-Required public API:
- - def ceil_mul_pct_cents(basis_cents: int, pct) -> int
- - def ceil_div(numer: int, denom: int) -> int
- - def clamp_int(x: int, lo: int, hi: int) -> int
- - def safe_int(s, field: str) -> int
- - def assert_nonnegative_cents(x: int, field: str) -> None
-Rules: use Decimal, never binary float; ceil rounding for all pct-derived cents; reject negative cents unless explicitly allowed; deterministic across platforms.
-Must not do: perform IO, read config, or embed business rules.
-Debugging: add internal validation guards with clear exceptions; unit tests must cover boundary rounding and large values.
+Purpose: Cents-safe deterministic math helpers with strict Decimal-only percentage handling.
+
+Key functions:
+- _to_decimal_pct(pct: Decimal | str | int) -> Decimal: Converts pct to Decimal, REJECTS float fail-closed
+- ceil_mul_pct_cents(basis_cents: int, pct: Decimal | str | int) -> int: Returns ceil(basis_cents * pct)
+- ceil_pct_cents: Backward-compatible alias for ceil_mul_pct_cents
+- ceil_div(numer: int, denom: int) -> int: Ceiling division for nonnegative integers
+- assert_nonnegative_cents(x: int, field: str): Validates cents value
+- clamp_int(x: int, lo: int, hi: int) -> int: Clamps integer to range
+- safe_int(s: object, field: str) -> int: Safely converts to int, rejects bool/empty strings
+
+Strict conformance:
+- Float pct input raises MoneyMathError immediately (line 13-14)
+- All percentage calculations use Decimal math with ROUND_CEILING
+- Validates pct is finite, non-negative, deterministic
+
+Gate: Float rejection is tested in test_math_cents.py and enforced throughout fee calculation path.

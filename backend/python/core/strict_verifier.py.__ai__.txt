@@ -1,0 +1,25 @@
+Purpose: Independent pessimistic verifier used by apply gate with strict Decimal percentage handling (canonical location).
+
+Key constant:
+- STRICT_INTL_FEE_PCT = Decimal("0.0165"): Strict international fee percentage (1.65%)
+
+Key function:
+- verify_proposal_strict(proposal, listing_state, snapshot, cfg, fee_schedule, logger) -> StrictDecision
+  Verifies proposal against pessimistic break-even and minimum buffer constraints.
+  Always assumes international fee applies (line 129-130).
+  Uses STRICT_INTL_FEE_PCT as Decimal (NO float cast).
+
+StrictDecision dataclass:
+- strict_break_even_cents, buffer_cents, decision_status, decision_reason, components, calc_at_utc
+
+Decision statuses:
+- STRICT_PASS: buffer >= min_buffer_cents
+- THIN_BUFFER_SELL_STOP: buffer < min_buffer_cents but >= 0
+- STRICT_REJECT_NEGATIVE_BUFFER: buffer < 0
+- UNPRICEABLE_MISSING_DIMS, REQUIRES_CATEGORY_MAP: fail-closed states
+
+Location normalization:
+- Moved from python.apply.strict_verifier to python.core.strict_verifier (commit 4)
+- Compatibility shim maintained at python.apply.strict_verifier for existing imports
+
+Gate: Strict verifier applies intl fee using Decimal, never float. Tested in test_intl_fee_strict.py and test_strict_verifier_location.py.

@@ -2,16 +2,16 @@ categories:
   electronics:
     tiers:
       - up_to_fee_basis_cents: null
-        fvf_pct: 0.13
+        fvf_pct: "0.13"
         cap_cents: null
     per_order_fee_cents: 30
   books:
     tiers:
       - up_to_fee_basis_cents: 100000
-        fvf_pct: 0.12
+        fvf_pct: "0.12"
         cap_cents: null
       - up_to_fee_basis_cents: null
-        fvf_pct: 0.08
+        fvf_pct: "0.08"
         cap_cents: 30000
     per_order_fee_cents: 0
 

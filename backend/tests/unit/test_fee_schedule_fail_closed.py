@@ -9,8 +9,8 @@ def _schedule() -> FeeSchedule:
             "categories": {
                 "books": {
                     "tiers": [
-                        {"up_to_fee_basis_cents": 10000, "fvf_pct": 0.12, "cap_cents": None},
-                        {"up_to_fee_basis_cents": None, "fvf_pct": 0.08, "cap_cents": 3000},
+                        {"up_to_fee_basis_cents": 10000, "fvf_pct": "0.12", "cap_cents": None},
+                        {"up_to_fee_basis_cents": None, "fvf_pct": "0.08", "cap_cents": 3000},
                     ],
                     "per_order_fee_cents": 0,
                 }
@@ -38,7 +38,7 @@ def test_cap_is_applied_when_tier_cap_exists() -> None:
         {
             "categories": {
                 "capped": {
-                    "tiers": [{"up_to_fee_basis_cents": None, "fvf_pct": 0.50, "cap_cents": 900}],
+                    "tiers": [{"up_to_fee_basis_cents": None, "fvf_pct": "0.50", "cap_cents": 900}],
                     "per_order_fee_cents": 0,
                 }
             },

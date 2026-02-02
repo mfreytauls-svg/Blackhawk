@@ -1,10 +1,10 @@
 defaults:
-  reserve_pct_cost: 0.10
-  reserve_pct_sale: 0.02
+  reserve_pct_cost: "0.10"
+  reserve_pct_sale: "0.02"
   expected_return_event_cents: 0
 
 by_category:
   electronics:
-    reserve_pct_cost: 0.10
-    reserve_pct_sale: 0.02
+    reserve_pct_cost: "0.10"
+    reserve_pct_sale: "0.02"
     expected_return_event_cents: 0

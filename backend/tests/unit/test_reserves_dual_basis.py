@@ -2,7 +2,7 @@ from python.core.reserves import reserves_cents
 
 
 BASE_CFG = {
-    "defaults": {"reserve_pct_cost": 0.10, "reserve_pct_sale": 0.02, "expected_return_event_cents": 0},
+    "defaults": {"reserve_pct_cost": "0.10", "reserve_pct_sale": "0.02", "expected_return_event_cents": 0},
     "by_category": {},
 }
 
@@ -35,11 +35,11 @@ def test_cost_basis_dominates_when_cost_is_high() -> None:
 
 def test_expected_return_event_cents_is_added_to_sale_basis() -> None:
     cfg = {
-        "defaults": {"reserve_pct_cost": 0.10, "reserve_pct_sale": 0.02, "expected_return_event_cents": 0},
+        "defaults": {"reserve_pct_cost": "0.10", "reserve_pct_sale": "0.02", "expected_return_event_cents": 0},
         "by_category": {
             "fragile": {
-                "reserve_pct_cost": 0.10,
-                "reserve_pct_sale": 0.02,
+                "reserve_pct_cost": "0.10",
+                "reserve_pct_sale": "0.02",
                 "expected_return_event_cents": 150,
             }
         },

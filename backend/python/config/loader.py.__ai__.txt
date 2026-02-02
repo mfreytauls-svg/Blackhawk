@@ -1,0 +1,17 @@
+Purpose: Centralized config loader with strict type enforcement and fail-closed validation.
+
+Key behaviors:
+- Loads config.yaml and intl_fee.yaml with yaml.safe_load
+- Validates all required keys with authoritative list
+- Rejects float types for percentage fields (must be string or int)
+- Converts percentage strings to Decimal with validation (not NaN/Infinity, non-negative)
+- Returns typed Config dataclass (PricingConfig, SnapshotConfig, IntlFeeConfig)
+- Enforces intl_fee.pct_default exactly equals Decimal("0.0165")
+- Raises TypeError if float pct encountered, ConfigValidationError for other failures
+
+Required keys enforced:
+- pricing: min_buffer_cents, max_sales_tax_rate_pct, other_fees_buffer_pct, intl_fee_pct_default
+- snapshot: stale_selective_minutes (120), stale_global_minutes (360), stale_action
+- intl_fee: pct_default (0.0165), assume_applies_when_buyer_country_unknown
+
+Gate: This module is invoked by preflight.sh as a hard gate before pytest.

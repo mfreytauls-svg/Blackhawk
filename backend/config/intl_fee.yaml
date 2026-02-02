@@ -14,5 +14,5 @@
 # - Never gate intl fee on ship-to address alone.
 
 intl_fee:
-  pct_default: 0.0165
+  pct_default: "0.0165"
   assume_applies_when_buyer_country_unknown: true

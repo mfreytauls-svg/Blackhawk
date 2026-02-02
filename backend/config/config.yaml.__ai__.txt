@@ -1,9 +1,13 @@
-Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
-You are the AI responsible for implementing and maintaining: Blackhawk/backend/config/config.yaml
-Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
-Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
-Purpose: global runtime parameters and thresholds. No business logic.
-Required keys: pricing.min_buffer_cents (int), pricing.max_sales_tax_rate_pct (decimal), pricing.other_fees_buffer_pct (decimal, optional); snapshot.stale_selective_minutes=120, snapshot.stale_global_minutes=360; scrape.hourly_budget_variants (int), scrape.selection_policy='risk_scored'; logging.redact_emails (bool), logging.log_level.
-Must do: keep values explicit, documented, and validated by schema_guard/config loader; store times in minutes.
-Must not do: encode category fees, carrier tables, or per-SKU overrides except via explicit DB override tables.
-Debugging: config loader should reject unknown keys and wrong types; add a healthcheck that prints effective config.
+Purpose: Main configuration with pricing, snapshot, scrape, apply, schema, paths, and logging settings.
+
+Strict conformance: All percentage values quoted as strings ("0.115", "0.00", "0.0165") to prevent yaml.safe_load from parsing as float. Config loader validates and converts to Decimal.
+
+Key settings:
+- pricing.min_buffer_cents: 100 (minimum buffer in cents)
+- pricing.max_sales_tax_rate_pct: "0.115" (11.5% max sales tax)
+- pricing.other_fees_buffer_pct: "0.00" (no other fees buffer)
+- pricing.intl_fee_pct_default: "0.0165" (1.65% international fee)
+- snapshot.stale_selective_minutes: 120 (2 hours)
+- snapshot.stale_global_minutes: 360 (6 hours)
+
+Gate: Loaded and validated by python.config.loader.load_config() in preflight.

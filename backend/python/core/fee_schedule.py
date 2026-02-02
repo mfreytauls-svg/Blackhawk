@@ -78,10 +78,17 @@ class FeeSchedule:
                 raise FeeScheduleError("tier row must be a mapping")
             up_to = row.get("up_to_fee_basis_cents")
             cap = row.get("cap_cents")
+            fvf_pct = row.get("fvf_pct")
+            # Reject float fvf_pct values - must be string (quoted in YAML), Decimal, or int
+            if isinstance(fvf_pct, float):
+                raise FeeScheduleError(
+                    f"fvf_pct must be a string (quoted in YAML), Decimal, or int, got float {fvf_pct!r}. "
+                    "Float pct values are not allowed. Use quoted strings like '0.13'."
+                )
             tiers.append(
                 FeeTier(
                     up_to_fee_basis_cents=None if up_to is None else int(up_to),
-                    fvf_pct=row.get("fvf_pct"),
+                    fvf_pct=fvf_pct,
                     cap_cents=None if cap is None else int(cap),
                 )
             )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from python.core.math_cents import assert_nonnegative_cents, ceil_mul_pct_cents
@@ -19,9 +20,9 @@ def compute_fees_cents(
     *,
     fee_basis_cents: int,
     category_key: str,
-    ad_pct: float,
+    ad_pct: Decimal | str | int,
     assume_intl_fee: bool,
-    intl_fee_pct: float,
+    intl_fee_pct: Decimal | str | int,
     fee_schedule: Any,
     per_order_fee_cents: int = 0,
     logger: Any = None,

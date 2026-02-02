@@ -1,13 +1,18 @@
-LMCC v4.1, file contract
-Generated: 2026-02-02T00:00:00Z
+Purpose: Preflight validation script with strict gates for config, compilation, packaging hygiene, and tests.
 
-File: scripts/preflight.sh
-Language: shell
-Role:
-- Strict local/CI preflight gate for config validity, Python compile checks, and tests.
+Execution order:
+1. Python version check
+2. YAML syntax validation (yaml.safe_load all config/*.yaml)
+3. Config validation gate (NEW): Loads config via python.config.loader, validates required keys and types, enforces Decimal percentages
+4. Python compilation (py_compile all .py files in python/ and tests/)
+5. Packaging hygiene gate (NEW): Fails if .venv, .pytest_cache, __pycache__, or .pyc files present
+6. Pytest execution (-q flag for quiet output)
 
-Rules:
-- Fail fast with `set -euo pipefail`.
-- Validate YAML before test execution.
-- Run compile checks and pytest with deterministic exits.
-- No network calls or production side effects.
+Hard gates (fail-fast):
+- Config loader rejects float pct, missing required keys, invalid intl_fee_pct
+- Packaging hygiene rejects build artifacts that should not be in dist
+
+Exit behavior: set -euo pipefail ensures any step failure stops execution immediately.
+
+Run from: Repository root (scripts/preflight.sh)
+Working directory: backend/

@@ -1,0 +1,8 @@
+Purpose: Tests for strict_verifier location normalization and import path equivalence.
+
+Test coverage:
+- verify_proposal_strict import equivalence: core and apply paths reference same function
+- StrictDecision import equivalence: core and apply paths reference same class
+- STRICT_INTL_FEE_PCT import equivalence: core and apply paths reference same constant (Decimal("0.0165"))
+
+Gate: Ensures compatibility shim at python.apply.strict_verifier correctly re-exports from python.core.strict_verifier.

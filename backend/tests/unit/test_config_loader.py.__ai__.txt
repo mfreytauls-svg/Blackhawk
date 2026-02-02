@@ -1,0 +1,12 @@
+Purpose: Unit tests for strict config loader with fail-closed type enforcement.
+
+Test coverage:
+- validate_pct_field rejects float, accepts string/int/Decimal
+- validate_pct_field rejects NaN, Infinity, negative values
+- load_config rejects unquoted decimals (parsed as float) in YAML
+- load_config fails on missing required keys (stale_selective_minutes)
+- load_config successfully loads valid quoted-string percentages as Decimal
+- load_config enforces intl_fee.pct_default exactly equals Decimal("0.0165")
+- Integration test with real backend/config/ directory
+
+Gate: These tests run as part of pytest suite in preflight, ensuring config validation works before any code runs.

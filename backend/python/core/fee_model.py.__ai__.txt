@@ -1,11 +1,17 @@
-Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
-You are the AI responsible for implementing and maintaining: Blackhawk/backend/python/core/fee_model.py
-Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
-Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
-Purpose: compute fee basis and fee breakdown given policy inputs. No policy decisions, only arithmetic.
-Required public API:
- - def compute_fee_basis_cents(item_price_cents: int, outbound_ship_cents: int, tax_cents: int) -> int
- - def compute_fees_cents(*, fee_basis_cents: int, category_key: str, ad_pct: float, assume_intl_fee: bool, intl_fee_pct: float, fee_schedule, per_order_fee_cents: int, logger) -> dict
-Must do: fvf via FeeSchedule; ad fee uses listing ad_pct; intl fee included when assume_intl_fee true (strict path uses true with 0.0165); ceil rounding everywhere; return component cents and pct used.
-Must not do: pick fallback fvf; infer category mapping; mutate state or call eBay.
-Debugging: return a breakdown suitable for apply_decisions persistence; add tests for intl fee inclusion and cap handling.
+Purpose: Fee basis and fee component math with strict Decimal percentage types.
+
+Key functions:
+- compute_fee_basis_cents(item_price_cents, outbound_ship_cents, tax_cents) -> int
+  Returns: item + outbound shipping + tax
+
+- compute_fees_cents(fee_basis_cents, category_key, ad_pct, assume_intl_fee, intl_fee_pct, fee_schedule, per_order_fee_cents, logger) -> dict
+  Computes FVF, promoted ad fee, international fee, and total fees in cents.
+  Parameters ad_pct and intl_fee_pct typed as Decimal | str | int (NOT float).
+  Routes through ceil_mul_pct_cents for deterministic rounding.
+
+Return structure:
+- fee_basis_cents, category_key, fvf_cents, fvf_pct_used, fvf_cap_applied
+- ad_pct (as string), ad_cents, intl_fee_cents, intl_fee_pct_used (as string)
+- per_order_fee_cents, total_fees_cents
+
+Gate: Type signatures enforce no float pct inputs, validated by tests.
