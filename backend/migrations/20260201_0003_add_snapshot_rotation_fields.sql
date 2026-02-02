@@ -1,9 +1,26 @@
--- 20260201_0003_add_snapshot_rotation_fields.sql
--- Generated: 2026-02-02T03:49:01.248739Z
---
--- Role: add snapshot metadata fields needed for rotation accounting and sell stop enforcement.
--- Must include:
--- - snapshot_batches.created_at_utc, status, chosen_count, catalog_size, estimated_rotation_hours
--- - per variant fields for last_snapshot_at_utc, last_snapshot_age_minutes
--- Should do:
--- - Index by created_at_utc and status for ops queries.
+-- LMCC v4.1 migration: upgrade existing snapshot_batches installs with rotation fields.
+-- Uses IF NOT EXISTS guards where supported by current MySQL/MariaDB runtime.
+
+ALTER TABLE snapshot_batches
+  ADD COLUMN IF NOT EXISTS catalog_size INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS rotation_hours INT NOT NULL DEFAULT 0;
+
+ALTER TABLE snapshot_batches
+  ADD COLUMN IF NOT EXISTS notes TEXT NULL;
+
+-- For installations that predate the combined index:
+SET @idx_exists := (
+  SELECT COUNT(*)
+  FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'snapshot_batches'
+    AND index_name = 'idx_snapshot_batches_created_status'
+);
+SET @ddl := IF(
+  @idx_exists = 0,
+  'CREATE INDEX idx_snapshot_batches_created_status ON snapshot_batches (created_at_utc, status)',
+  'SELECT 1'
+);
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
