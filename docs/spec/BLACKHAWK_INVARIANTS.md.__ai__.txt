@@ -1,0 +1,12 @@
+LMCC v4.1, file contract
+Generated: 2026-02-02T00:00:00Z
+
+File: docs/spec/BLACKHAWK_INVARIANTS.md
+Language: markdown
+Role:
+- Canonical non-negotiable safeguards for Blackhawk implementation and edits.
+
+Rules:
+- Keep this file limited to the enumerated non-negotiable invariants.
+- Do not add optional guidance or implementation detail here.
+- Preserve exact policy intent and fail closed behavior.

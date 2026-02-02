@@ -1,0 +1,26 @@
+Before making any file edit in this repository:
+1) Read docs/spec/BLACKHAWK_INVARIANTS.md first.
+2) Read the target file's companion contract: <target_file>.__ai__.txt.
+3) Implement only changes that preserve every non-negotiable invariant.
+
+Mandatory implementation rules:
+- Strict verifier is pessimistic and independent from solver logic.
+- Never enable qty>0 when strict_buffer_cents < min_buffer_cents.
+- Never enable qty>0 when strict_buffer_cents < 0.
+- Abort apply run on any negative-buffer enablement attempt.
+- Always include strict intl fee at intl_fee_pct_default = 0.0165.
+- Use the exact dual-basis reserves formula and ceil rounding for percentage components.
+- Enforce stale snapshot sell-stop thresholds: >6h global, >2h selective.
+- Fail closed for missing fee mapping, missing oversize model, missing dims/weight, schema drift, and non-USD listings.
+
+SQL and data discipline:
+- Use parameterized SQL only.
+- Use explicit column lists only; never SELECT *.
+- Validate required schema via information_schema before risky jobs.
+- Prefer created_at_utc, fallback posted_at_utc, never id for date ordering.
+- Use UTC timestamps only.
+
+Money math discipline:
+- Use integer cents end-to-end.
+- Use deterministic rounding only.
+- Use ceil for fee/tax/percentage components.

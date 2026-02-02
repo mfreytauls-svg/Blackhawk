@@ -1,0 +1,12 @@
+LMCC v4.1, file contract
+Generated: 2026-02-02T00:00:00Z
+
+File: shared/BLACKHAWK_FILE_INSERT_PROMPT.txt
+Language: text
+Role:
+- Reusable edit prompt that forces invariant-first, companion-first implementation.
+
+Rules:
+- Keep instructions concise, actionable, and policy-aligned.
+- Include SQL discipline and cents/UTC deterministic requirements.
+- Do not introduce new business policy in this prompt.
