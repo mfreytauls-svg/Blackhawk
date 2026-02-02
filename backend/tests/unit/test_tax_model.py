@@ -3,12 +3,13 @@
 import pytest
 from decimal import Decimal
 
-from python.core.tax_model import tax_cents_strict, MoneyMathError
+from python.core.tax_model import tax_cents_strict
+from python.core.math_cents import MoneyMathError
 
 
 def test_tax_cents_strict_rejects_float():
     """Test tax_cents_strict rejects float max_sales_tax_rate_pct."""
-    with pytest.raises(MoneyMathError, match="got float.*Float pct values are not allowed"):
+    with pytest.raises(MoneyMathError, match="pct must not be float"):
         tax_cents_strict(tax_basis_cents=1000, max_sales_tax_rate_pct=0.115)  # float - should be rejected
 
 

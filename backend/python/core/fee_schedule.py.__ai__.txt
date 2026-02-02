@@ -6,6 +6,6 @@ Purpose: load fees.yaml and return final value fee for a category_key with tiers
 Required public API:
  - class FeeSchedule: __init__(fees_yaml_path: str), def fvf_for_category(self, category_key: str, fee_basis_cents: int) -> dict
  - def load_fee_schedule(fees_yaml_path: str) -> FeeSchedule
-Must do: fail closed when mapping missing and defaults.require_mapping is true; select tier by fee_basis_cents; apply cap_cents if present; include per_order_fee_cents in outputs.
-Must not do: return global defaults for decisions; hardcode category rates; silently coerce missing keys.
+Must do: fail closed when mapping missing and defaults.require_mapping is true; select tier by fee_basis_cents; apply cap_cents if present; include per_order_fee_cents in outputs; validate fvf_pct is present (not None) and not float in each tier.
+Must not do: return global defaults for decisions; hardcode category rates; silently coerce missing keys; allow None or float fvf_pct values.
 Debugging: expose a method to validate coverage and emit missing category keys; unit tests must cover tier selection and caps.

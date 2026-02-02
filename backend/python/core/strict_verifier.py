@@ -2,51 +2,52 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from python.apply.status_codes import DecisionStatus, STRICT_PASS
 from python.core.fee_model import compute_fee_basis_cents, compute_fees_cents
-from python.core.fee_schedule import FeeSchedule, MissingCategoryMappingError, load_fee_schedule
-from python.core.math_cents import assert_nonnegative_cents, ceil_mul_pct_cents
+from python.core.fee_schedule import FeeSchedule, FeeScheduleError, MissingCategoryMappingError
+from python.core.math_cents import MoneyMathError, assert_nonnegative_cents, ceil_mul_pct_cents
 from python.core.reserves import reserves_cents as compute_reserves_cents
-from python.core.shipping_estimator import estimate_outbound_ship_cents_strict
+from python.core.shipping_estimator import estimate_shipping_cents
 from python.core.tax_model import tax_basis_cents as compute_tax_basis_cents
 from python.core.tax_model import tax_cents_strict
 
 STRICT_INTL_FEE_PCT = Decimal("0.0165")
 
+STATUS_PASS = "PASS"
+STATUS_REQUIRES_CATEGORY_MAP = "REQUIRES_CATEGORY_MAP"
+STATUS_UNPRICEABLE_OVERSIZE_NO_MODEL = "UNPRICEABLE_OVERSIZE_NO_MODEL"
+STATUS_UNPRICEABLE_MISSING_DIMS = "UNPRICEABLE_MISSING_DIMS"
+STATUS_THIN_BUFFER_SELL_STOP = "THIN_BUFFER_SELL_STOP"
+STATUS_STRICT_REJECT_NEGATIVE_BUFFER = "STRICT_REJECT_NEGATIVE_BUFFER"
 
-@dataclass(frozen=True)
-class StrictDecision:
-    strict_break_even_cents: int
-    buffer_cents: int
-    decision_status: str
-    decision_reason: str
-    components: dict[str, int] = field(default_factory=dict)
-    calc_at_utc: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+# Backward-compatible type alias for legacy imports.
+StrictDecision = dict[str, Any]
 
 
-def _cfg(cfg: dict[str, Any], *path: str, default: Any) -> Any:
-    value: Any = cfg
-    for part in path:
-        if not isinstance(value, dict) or part not in value:
-            return default
-        value = value[part]
+def _fail(status: str, reason: str | None) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "status": status,
+        "reason": reason,
+        "strict_break_even_cents": None,
+        "strict_buffer_cents": None,
+        "components": {},
+    }
+
+
+def _require_mapping(cfg: dict[str, Any], key: str) -> dict[str, Any]:
+    value = cfg.get(key)
+    if not isinstance(value, dict):
+        raise ValueError(f"{key} must be a mapping")
     return value
 
 
-def _load_schedule(cfg: dict[str, Any], fee_schedule: FeeSchedule | None) -> FeeSchedule:
-    if fee_schedule is not None:
-        return fee_schedule
-    path = _cfg(cfg, "paths", "fees_yaml", default="backend/config/fees.yaml")
-    return load_fee_schedule(path)
-
-
-def _status_for_shipping_failure(shipping: dict[str, Any]) -> str:
-    return str(shipping.get("status", DecisionStatus.UNPRICEABLE_MISSING_DIMS.value))
+def _require_key(cfg: dict[str, Any], key: str) -> Any:
+    if key not in cfg:
+        raise ValueError(f"missing required config key {key}")
+    return cfg[key]
 
 
 def verify_proposal_strict(
@@ -56,53 +57,45 @@ def verify_proposal_strict(
     cfg: dict[str, Any],
     fee_schedule: FeeSchedule | None = None,
     logger: Any = None,
-) -> StrictDecision:
+) -> dict[str, Any]:
     """Verify proposal against pessimistic break-even and minimum buffer constraints."""
+    del logger
+    try:
+        pricing_cfg = _require_mapping(cfg, "pricing")
+        min_buffer_cents = int(_require_key(pricing_cfg, "min_buffer_cents"))
+        assert_nonnegative_cents(min_buffer_cents, "min_buffer_cents")
+    except Exception as exc:
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, f"MISSING_CONFIG:{exc}")
+
     proposed_price_cents = int(proposal.get("proposed_price_cents", 0))
     assert_nonnegative_cents(proposed_price_cents, "proposed_price_cents")
-    min_buffer_cents = int(_cfg(cfg, "pricing", "min_buffer_cents", default=0))
-    assert_nonnegative_cents(min_buffer_cents, "min_buffer_cents")
 
     currency = str(listing_state.get("currency", "USD")).upper()
     if currency != "USD":
-        return StrictDecision(
-            strict_break_even_cents=10**12,
-            buffer_cents=-(10**12),
-            decision_status=DecisionStatus.STRICT_REJECT_NEGATIVE_BUFFER.value,
-            decision_reason=f"NON_USD_LISTING:{currency}",
-            components={},
-        )
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, f"NON_USD_LISTING:{currency}")
 
-    shipping_cfg = cfg.get("shipping", {})
-    shipping = estimate_outbound_ship_cents_strict(
+    try:
+        shipping_cfg = _require_mapping(cfg, "shipping")
+    except Exception as exc:
+        return _fail(STATUS_UNPRICEABLE_MISSING_DIMS, f"MISSING_SHIPPING_CONFIG:{exc}")
+
+    shipping = estimate_shipping_cents(
         dims=snapshot.get("dims"),
         weight_oz=snapshot.get("weight_oz"),
         carrier_hint=listing_state.get("carrier_hint"),
         shipping_cfg=shipping_cfg,
-        logger=logger,
     )
     if not shipping.get("ok"):
-        status = _status_for_shipping_failure(shipping)
-        return StrictDecision(
-            strict_break_even_cents=10**12,
-            buffer_cents=-(10**12),
-            decision_status=status,
-            decision_reason=str(shipping.get("reason", "shipping_unpriceable")),
-            components={},
-        )
+        status = str(shipping.get("status", STATUS_UNPRICEABLE_MISSING_DIMS))
+        reason = str(shipping.get("reason", "shipping_unpriceable"))
+        return _fail(status, reason)
 
-    outbound_ship_cents = int(shipping["total_cents"])
+    outbound_ship_cents = int(shipping["shipping_cents"])
     assert_nonnegative_cents(outbound_ship_cents, "outbound_ship_cents")
 
     effective_cost_cents = snapshot.get("effective_cost_cents", snapshot.get("replacement_cost_cents"))
     if effective_cost_cents is None:
-        return StrictDecision(
-            strict_break_even_cents=10**12,
-            buffer_cents=-(10**12),
-            decision_status=DecisionStatus.STRICT_REJECT_NEGATIVE_BUFFER.value,
-            decision_reason="MISSING_EFFECTIVE_COST",
-            components={},
-        )
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, "MISSING_EFFECTIVE_COST")
     effective_cost_cents = int(effective_cost_cents)
     assert_nonnegative_cents(effective_cost_cents, "effective_cost_cents")
 
@@ -110,8 +103,11 @@ def verify_proposal_strict(
         item_price_cents=proposed_price_cents,
         outbound_ship_cents=outbound_ship_cents,
     )
-    max_tax_rate = _cfg(cfg, "pricing", "max_sales_tax_rate_pct", default="0.115")
-    tax_cents = tax_cents_strict(tax_basis_cents=tax_basis, max_sales_tax_rate_pct=max_tax_rate)
+    try:
+        max_tax_rate = _require_key(pricing_cfg, "max_sales_tax_rate_pct")
+        tax_cents = tax_cents_strict(tax_basis_cents=tax_basis, max_sales_tax_rate_pct=max_tax_rate)
+    except (MoneyMathError, ValueError, TypeError) as exc:
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, f"INVALID_TAX_RATE:{exc}")
 
     fee_basis = compute_fee_basis_cents(
         item_price_cents=proposed_price_cents,
@@ -121,36 +117,46 @@ def verify_proposal_strict(
 
     category_key = str(listing_state.get("category_key", ""))
     ad_pct = listing_state.get("ad_pct", 0)
+    if isinstance(ad_pct, float):
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, "AD_PCT_FLOAT_NOT_ALLOWED")
+
     try:
+        if fee_schedule is None:
+            paths_cfg = _require_mapping(cfg, "paths")
+            fees_yaml = _require_key(paths_cfg, "fees_yaml")
+            fee_schedule = FeeSchedule.load_from_path(str(fees_yaml))
         fees = compute_fees_cents(
             fee_basis_cents=fee_basis,
             category_key=category_key,
             ad_pct=ad_pct,
             assume_intl_fee=True,
             intl_fee_pct=STRICT_INTL_FEE_PCT,
-            fee_schedule=_load_schedule(cfg, fee_schedule),
+            fee_schedule=fee_schedule,
             per_order_fee_cents=0,
-            logger=logger,
+            logger=None,
         )
     except MissingCategoryMappingError as exc:
-        return StrictDecision(
-            strict_break_even_cents=10**12,
-            buffer_cents=-(10**12),
-            decision_status=DecisionStatus.REQUIRES_CATEGORY_MAP.value,
-            decision_reason=str(exc),
-            components={},
-        )
+        return _fail(STATUS_REQUIRES_CATEGORY_MAP, str(exc))
+    except (FeeScheduleError, MoneyMathError, ValueError, TypeError) as exc:
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, f"FEE_SCHEDULE_ERROR:{exc}")
 
-    reserves_cfg = cfg.get("reserves", {})
-    reserves = compute_reserves_cents(
-        effective_cost_cents=effective_cost_cents,
-        fee_basis_cents=fee_basis,
-        category_key=category_key,
-        reserves_cfg=reserves_cfg,
-    )
+    try:
+        reserves_cfg = _require_mapping(cfg, "reserves")
+        reserves = compute_reserves_cents(
+            effective_cost_cents=effective_cost_cents,
+            fee_basis_cents=fee_basis,
+            category_key=category_key,
+            reserves_cfg=reserves_cfg,
+        )
+    except Exception as exc:
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, f"RESERVES_ERROR:{exc}")
+
     reserves_total = int(reserves["reserves_cents"])
-    other_fees_buffer_pct = _cfg(cfg, "pricing", "other_fees_buffer_pct", default="0")
-    other_fees_buffer_cents = ceil_mul_pct_cents(fee_basis, other_fees_buffer_pct)
+    other_fees_buffer_pct = pricing_cfg.get("other_fees_buffer_pct", "0")
+    try:
+        other_fees_buffer_cents = ceil_mul_pct_cents(fee_basis, other_fees_buffer_pct)
+    except (MoneyMathError, ValueError, TypeError) as exc:
+        return _fail(STATUS_STRICT_REJECT_NEGATIVE_BUFFER, f"OTHER_FEES_BUFFER_ERROR:{exc}")
 
     strict_break_even_cents = (
         effective_cost_cents
@@ -159,17 +165,20 @@ def verify_proposal_strict(
         + reserves_total
         + other_fees_buffer_cents
     )
-    buffer_cents = proposed_price_cents - strict_break_even_cents
+    strict_buffer_cents = proposed_price_cents - strict_break_even_cents
 
-    if buffer_cents < 0:
-        decision_status = DecisionStatus.STRICT_REJECT_NEGATIVE_BUFFER.value
-        decision_reason = "NEGATIVE_BUFFER"
-    elif buffer_cents < min_buffer_cents:
-        decision_status = DecisionStatus.THIN_BUFFER_SELL_STOP.value
-        decision_reason = "THIN_BUFFER"
+    if strict_buffer_cents < 0:
+        status = STATUS_STRICT_REJECT_NEGATIVE_BUFFER
+        reason = "NEGATIVE_BUFFER"
+        ok = False
+    elif strict_buffer_cents < min_buffer_cents:
+        status = STATUS_THIN_BUFFER_SELL_STOP
+        reason = "THIN_BUFFER"
+        ok = False
     else:
-        decision_status = STRICT_PASS
-        decision_reason = "PASS"
+        status = STATUS_PASS
+        reason = None
+        ok = True
 
     components = {
         "effective_cost_cents": effective_cost_cents,
@@ -182,14 +191,16 @@ def verify_proposal_strict(
         "intl_fee_cents": int(fees["intl_fee_cents"]),
         "per_order_fee_cents": int(fees["per_order_fee_cents"]),
         "total_fees_cents": int(fees["total_fees_cents"]),
-        "reserves_cents": reserves_total,
+        "reserves": reserves,
         "other_fees_buffer_cents": other_fees_buffer_cents,
         "min_buffer_cents": min_buffer_cents,
+        "shipping_cents": outbound_ship_cents,
     }
-    return StrictDecision(
-        strict_break_even_cents=strict_break_even_cents,
-        buffer_cents=buffer_cents,
-        decision_status=decision_status,
-        decision_reason=decision_reason,
-        components=components,
-    )
+    return {
+        "ok": ok,
+        "status": status,
+        "reason": reason,
+        "strict_break_even_cents": strict_break_even_cents,
+        "strict_buffer_cents": strict_buffer_cents,
+        "components": components,
+    }

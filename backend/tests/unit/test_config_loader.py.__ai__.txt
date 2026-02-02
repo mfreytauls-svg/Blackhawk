@@ -1,12 +1,7 @@
-Purpose: Unit tests for strict config loader with fail-closed type enforcement.
-
-Test coverage:
-- validate_pct_field rejects float, accepts string/int/Decimal
-- validate_pct_field rejects NaN, Infinity, negative values
-- load_config rejects unquoted decimals (parsed as float) in YAML
-- load_config fails on missing required keys (stale_selective_minutes)
-- load_config successfully loads valid quoted-string percentages as Decimal
-- load_config enforces intl_fee.pct_default exactly equals Decimal("0.0165")
-- Integration test with real backend/config/ directory
-
-Gate: These tests run as part of pytest suite in preflight, ensuring config validation works before any code runs.
+Every file in this repo has exactly one companion .__ai__.txt file. Do not create extras.
+You are the AI responsible for implementing and maintaining: Blackhawk/backend/tests/unit/test_config_loader.py
+Do not edit any file other than this target file when implementing it. This .__ai__.txt is guidance only.
+Global invariants: cents-only money math, deterministic ceil rounding for pct components, UTC only (*_at_utc); fail closed on missing category mapping, oversize model, stale snapshots (2h selective, 6h global), non-USD, or schema drift. No SELECT *, explicit columns, parameterized SQL, validate via information_schema; order by created_at_utc then posted_at_utc, never id. Strict verifier must be independent and always assume intl fee risk pct=0.0165.
+Purpose: validate config loader enforcement of required keys and pct type rules.
+Must do: assert float pct inputs are rejected; assert YAML pct values remain strings; assert Decimal parsing succeeds.
+Must not do: rely on network or external services.

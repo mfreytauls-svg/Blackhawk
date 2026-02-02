@@ -57,7 +57,7 @@ def test_selective_sell_stop_triggers_when_snapshot_older_than_2h() -> None:
     assert db.sell_stops == [
         (
             1,
-            DecisionStatus.THIN_BUFFER_SELL_STOP.value,
+            DecisionStatus.STALE_SNAPSHOT_SELL_STOP.value,
             "snapshot_age_minutes_gt_120_thin_buffer",
         )
     ]

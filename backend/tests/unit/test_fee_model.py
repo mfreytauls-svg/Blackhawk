@@ -21,7 +21,7 @@ def test_compute_fees_cents_rejects_float_ad_pct():
     """Test compute_fees_cents rejects float ad_pct."""
     fee_schedule = _MockFeeSchedule()
 
-    with pytest.raises(MoneyMathError, match="got float.*Float pct values are not allowed"):
+    with pytest.raises(MoneyMathError, match="pct must not be float"):
         compute_fees_cents(
             fee_basis_cents=1000,
             category_key="electronics",
@@ -36,7 +36,7 @@ def test_compute_fees_cents_rejects_float_intl_fee_pct():
     """Test compute_fees_cents rejects float intl_fee_pct."""
     fee_schedule = _MockFeeSchedule()
 
-    with pytest.raises(MoneyMathError, match="got float.*Float pct values are not allowed"):
+    with pytest.raises(MoneyMathError, match="pct must not be float"):
         compute_fees_cents(
             fee_basis_cents=1000,
             category_key="electronics",

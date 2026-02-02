@@ -1,11 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import pytest
-
-from python.apply.apply_gate import ApplyGateFatal, run_apply_gate
-from python.apply.strict_verifier import StrictDecision
-from python.apply.status_codes import DecisionStatus
+from python.apply.apply_gate import run_apply_gate
 from python.jobs.schema_guard import EXPECTED_SCHEMA_MINIMAL
 
 
@@ -45,22 +41,23 @@ def test_apply_gate_aborts_on_negative_buffer_enablement_attempt() -> None:
         }
     ]
 
-    def _strict_negative(*_args, **_kwargs) -> StrictDecision:
-        return StrictDecision(
-            strict_break_even_cents=1200,
-            buffer_cents=-200,
-            decision_status=DecisionStatus.STRICT_REJECT_NEGATIVE_BUFFER.value,
-            decision_reason="NEGATIVE_BUFFER",
-            components={},
-            calc_at_utc=now,
-        )
+    def _strict_negative(*_args, **_kwargs) -> dict:
+        return {
+            "ok": False,
+            "status": "STRICT_REJECT_NEGATIVE_BUFFER",
+            "reason": "NEGATIVE_BUFFER",
+            "strict_break_even_cents": 1200,
+            "strict_buffer_cents": -200,
+            "components": {},
+        }
 
-    with pytest.raises(ApplyGateFatal, match="negative-buffer enablement attempt"):
-        run_apply_gate(
-            run_id="run-neg-1",
-            db=db,
-            cfg=_cfg(),
-            proposals=proposals,
-            now_utc=now,
-            strict_verify_fn=_strict_negative,
-        )
+    result = run_apply_gate(
+        run_id="run-neg-1",
+        db=db,
+        cfg=_cfg(),
+        proposals=proposals,
+        now_utc=now,
+        strict_verify_fn=_strict_negative,
+    )
+    assert result["aborted"] is True
+    assert result["abort_reason"] == "negative-buffer enablement attempt"

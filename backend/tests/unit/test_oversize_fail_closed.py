@@ -1,5 +1,4 @@
-from python.apply.status_codes import DecisionStatus
-from python.core.shipping_estimator import estimate_outbound_ship_cents_strict
+from python.core.shipping_estimator import estimate_shipping_cents
 
 
 def test_oversize_without_model_fails_closed() -> None:
@@ -13,14 +12,13 @@ def test_oversize_without_model_fails_closed() -> None:
                 "oversize_rules": {"length_plus_girth_max_in": 130},
             }
         },
-        "oversize": {"fail_closed_without_model": True},  # model_version intentionally missing
+        "oversize": {"fail_closed_without_model": True},  # model_path intentionally missing
     }
-    result = estimate_outbound_ship_cents_strict(
+    result = estimate_shipping_cents(
         dims={"length_in": 80, "width_in": 20, "height_in": 20},
         weight_oz=100,
         carrier_hint="ups_ground",
         shipping_cfg=shipping_cfg,
-        logger=None,
     )
     assert result["ok"] is False
-    assert result["status"] == DecisionStatus.UNPRICEABLE_OVERSIZE_NO_MODEL.value
+    assert result["status"] == "UNPRICEABLE_OVERSIZE_NO_MODEL"
