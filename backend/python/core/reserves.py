@@ -1,49 +1,68 @@
-LMCC v4.1, file contract
-Generated: 2026-02-02T03:53:52Z
+"""Dual-basis reserves model used by solver and strict verifier."""
 
-File: backend/python/core/reserves.py
-Language: python
-Estimated size target: 220 to 450 lines
-Owner: eng
+from __future__ import annotations
 
-Role
-- Compute reserves_cents using dual basis, max(cost basis, sale basis) plus expected return event cents.
+from typing import Any
 
-Non negotiables that apply everywhere
-- Never enable selling if strict verifier says loss or thin buffer.
-- Always assume eBay international fee risk when buyer registered country is unknown at pricing time.
-- Fail closed on missing category mapping, missing oversize model, or schema drift.
-- Prefer UTC timestamps. Store *_at_utc, never local time.
-- Do not use SELECT *. Use explicit column lists and explicit mappings.
-- Parameterize all SQL. Sanitize all inputs.
-- Prefer created_at_utc, then posted_at_utc, never id for dates.
-- Fail fast on SQL errors. No silent fallbacks that change money results.
-- Log mismatches with stable error codes. Block deploy on zero counts, schema drift, or any enabled SKU with negative buffer.
+from python.core.math_cents import assert_nonnegative_cents, ceil_mul_pct_cents
 
-What this file should do
-- Define the behavior, invariants, and boundaries for this component.
-- Provide enough detail that another engineer can implement correctly without guessing.
-- Define failure modes, statuses, and exactly what gets logged.
 
-What this file must not do
-- Must not invent buyer metadata that is unknown at listing time.
-- Must not “reduce risk” by removing worst case fees in strict mode.
-- Must not reimplement strict verifier logic inside the solver, keep separation.
+def _category_overrides(reserves_cfg: dict[str, Any], category_key: str) -> dict[str, Any]:
+    by_category = reserves_cfg.get("by_category", {})
+    if not isinstance(by_category, dict):
+        return {}
+    raw = by_category.get(category_key, {})
+    return raw if isinstance(raw, dict) else {}
 
-Inputs
-- effective_cost_cents, fee_basis_cents, reserve_pct_cost, reserve_pct_sale, expected_return_event_cents
 
-Outputs
-- reserves_cents plus basis metadata
+def _cfg_value(
+    reserves_cfg: dict[str, Any],
+    category_key: str,
+    key: str,
+    default: Any,
+) -> Any:
+    defaults = reserves_cfg.get("defaults", {})
+    if not isinstance(defaults, dict):
+        defaults = {}
+    override = _category_overrides(reserves_cfg, category_key)
+    return override.get(key, defaults.get(key, default))
 
-Should do
-- Expose a function used by both solver and strict verifier
 
-Should not do
-- Must not use a single basis model
+def reserves_cents(
+    *,
+    effective_cost_cents: int,
+    fee_basis_cents: int,
+    category_key: str,
+    reserves_cfg: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Compute reserve cents using the exact dual-basis formula.
 
-Tests required
-- Low cost high price fixture, high cost low price fixture, expected event cost fixture
+    reserves_cents = max(
+        ceil(effective_cost_cents * reserve_pct_cost),
+        ceil(fee_basis_cents * reserve_pct_sale) + expected_return_event_cents,
+    )
+    """
+    assert_nonnegative_cents(effective_cost_cents, "effective_cost_cents")
+    assert_nonnegative_cents(fee_basis_cents, "fee_basis_cents")
+    expected_event = int(_cfg_value(reserves_cfg, category_key, "expected_return_event_cents", 0))
+    assert_nonnegative_cents(expected_event, "expected_return_event_cents")
 
-Logging required
-- Caller logs basis and values
+    reserve_pct_cost = _cfg_value(reserves_cfg, category_key, "reserve_pct_cost", "0.10")
+    reserve_pct_sale = _cfg_value(reserves_cfg, category_key, "reserve_pct_sale", "0.02")
+
+    cost_basis_reserve = ceil_mul_pct_cents(effective_cost_cents, reserve_pct_cost)
+    sale_basis_reserve = ceil_mul_pct_cents(fee_basis_cents, reserve_pct_sale) + expected_event
+    reserve_total = max(cost_basis_reserve, sale_basis_reserve)
+    dominant_basis = "cost" if cost_basis_reserve >= sale_basis_reserve else "sale"
+
+    return {
+        "reserves_cents": reserve_total,
+        "cost_basis_reserve_cents": cost_basis_reserve,
+        "sale_basis_reserve_cents": sale_basis_reserve,
+        "reserve_pct_cost": str(reserve_pct_cost),
+        "reserve_pct_sale": str(reserve_pct_sale),
+        "expected_return_event_cents": expected_event,
+        "dominant_basis": dominant_basis,
+        "category_key": category_key,
+    }

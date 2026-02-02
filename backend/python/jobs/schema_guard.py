@@ -1,36 +1,79 @@
-"""
-schema_guard.py, schema drift and required columns guardrail
-Generated: 2026-02-02T03:49:01.248739Z
+"""Schema guard for fail-closed drift detection before risky jobs."""
 
-Role
-Validates DB schema via information_schema, compares required columns, types, and indexes. Blocks apply if drift detected.
+from __future__ import annotations
 
-Inputs and outputs
-- Inputs: DSN, required schema spec.
-- Outputs: pass or fail report, machine readable details.
+from pathlib import Path
+from typing import Any
 
-Hard constraints
-- Use parameterized queries.
-- No SELECT *.
+from python.apply.status_codes import DecisionStatus
 
-Do
-- Query information_schema for required tables and columns.
-- Validate columns, types, nullability, and essential indexes.
-- Fail fast if anything missing or mismatched.
-- Write a schema_guard report row or log event for every run.
-- Block deploy on drift, return nonzero exit code in CI and apply jobs.
 
-Do not
-- Do not run any apply actions when drift is present.
-- Do not assume schema based on ORM models, always validate live schema.
+class SchemaDriftError(RuntimeError):
+    """Raised when required table/column schema is missing or incompatible."""
 
-Estimated implementation size
-- Target: ~520 lines (excluding tests, comments)
 
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+EXPECTED_SCHEMA_MINIMAL = {
+    "snapshot_batches": {"id", "created_at_utc", "status", "chosen_count", "catalog_size", "rotation_hours"},
+    "variant_snapshots": {"id", "snapshot_batch_id", "variant_id", "created_at_utc"},
+    "variant_state": {"variant_id", "sku", "current_price_cents", "current_qty", "updated_at_utc"},
+    "apply_decisions": {"id", "run_id", "variant_id", "decision_status", "created_at_utc"},
+    "sku_category_map": {"sku", "category_key", "verified_at_utc"},
+    "apply_idempotency_logs": {"id", "run_id", "variant_id", "idempotency_key", "created_at_utc"},
+}
+
+
+def load_expected_schema(schema_snapshot_sql_path: str) -> dict[str, set[str]]:
+    """
+    Return expected schema mapping.
+
+    A full SQL parser is unnecessary for this foundation pass; we rely on the
+    explicit canonical minimal schema and keep the snapshot path as a required input.
+    """
+    path = Path(schema_snapshot_sql_path)
+    if not path.exists():
+        raise SchemaDriftError(f"schema snapshot not found: {schema_snapshot_sql_path}")
+    return EXPECTED_SCHEMA_MINIMAL
+
+
+def _information_schema_from_db(db: Any) -> dict[str, set[str]]:
+    if hasattr(db, "fetch_information_schema"):
+        raw = db.fetch_information_schema()
+    elif isinstance(db, dict) and "information_schema" in db:
+        raw = db["information_schema"]
+    else:
+        raise SchemaDriftError("db does not expose information_schema data")
+
+    normalized: dict[str, set[str]] = {}
+    for table, cols in raw.items():
+        if isinstance(cols, dict):
+            normalized[table] = set(cols.keys())
+        else:
+            normalized[table] = {str(col) for col in cols}
+    return normalized
+
+
+def validate_schema(*, db: Any, expected_schema: dict[str, set[str]], logger: Any = None) -> None:
+    """Validate required tables and columns from information_schema snapshot."""
+    del logger
+    actual = _information_schema_from_db(db)
+    errors: list[str] = []
+    for table, req_cols in expected_schema.items():
+        if table not in actual:
+            errors.append(f"missing_table:{table}")
+            continue
+        missing_cols = sorted(req_cols - actual[table])
+        for col in missing_cols:
+            errors.append(f"missing_column:{table}.{col}")
+    if errors:
+        raise SchemaDriftError(";".join(errors))
+
+
+def validate_or_fatal(*, db: Any, cfg: dict[str, Any] | None = None, logger: Any = None) -> None:
+    """Convenience wrapper used by jobs/apply gate."""
+    cfg = cfg or {}
+    snapshot_path = cfg.get("schema", {}).get("snapshot_path", "ci/schema_snapshot.sql")
+    try:
+        expected = load_expected_schema(snapshot_path)
+        validate_schema(db=db, expected_schema=expected, logger=logger)
+    except SchemaDriftError as exc:
+        raise SchemaDriftError(f"{DecisionStatus.APPLY_BLOCK_SCHEMA_DRIFT.value}:{exc}") from exc

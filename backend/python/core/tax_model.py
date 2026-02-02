@@ -1,34 +1,18 @@
-"""
-tax_model.py, conservative tax modeling for strict verifier
-Generated: 2026-02-02T03:49:01.248739Z
+"""Conservative tax helpers for strict verification."""
 
-Role
-Computes tax_cents used for fee basis under conservative max tax percent assumptions.
+from __future__ import annotations
 
-Inputs and outputs
-- Inputs: taxable_basis_cents, tax_rate_pct.
-- Outputs: tax_cents.
+from python.core.math_cents import assert_nonnegative_cents, ceil_mul_pct_cents
 
-Hard constraints
-- No DB access, caller supplies config.
 
-Do
-- Use max_sales_tax_rate_pct from config as conservative ceiling in strict verifier.
-- Compute tax_cents = ceil(taxable_basis_cents * tax_rate_pct).
-- Document whether fees are applied on tax in your fee model definition.
-- Unit test edge cases.
+def tax_basis_cents(*, item_price_cents: int, outbound_ship_cents: int) -> int:
+    """Define tax basis explicitly: item price plus outbound shipping."""
+    assert_nonnegative_cents(item_price_cents, "item_price_cents")
+    assert_nonnegative_cents(outbound_ship_cents, "outbound_ship_cents")
+    return item_price_cents + outbound_ship_cents
 
-Do not
-- Do not attempt to be jurisdictionally perfect for strict mode, strict mode is conservative.
-- Do not use id based ordering for tax records, always use created_at_utc.
 
-Estimated implementation size
-- Target: ~220 lines (excluding tests, comments)
-
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+def tax_cents_strict(*, tax_basis_cents: int, max_sales_tax_rate_pct: float) -> int:
+    """Pessimistic tax estimate using configured max rate and ceil rounding."""
+    assert_nonnegative_cents(tax_basis_cents, "tax_basis_cents")
+    return ceil_mul_pct_cents(tax_basis_cents, max_sales_tax_rate_pct)

@@ -1,33 +1,58 @@
-"""
-status_codes.py, canonical status codes and meanings
-Generated: 2026-02-02T03:49:01.248739Z
+"""Canonical status and reason codes for apply/sell-stop decisions."""
 
-Role
-Defines status codes used across pipeline, apply_decisions, logs, and UI. Single source of truth.
+from __future__ import annotations
 
-Inputs and outputs
-- Inputs: none.
-- Outputs: constants, mapping dicts.
+from enum import Enum
 
-Hard constraints
-- No imports of DB or network modules.
 
-Do
-- Define status constants for all fail closed states.
-- Include human readable message templates and machine stable code strings.
-- Keep codes stable over time, changing meaning requires migration notes.
+class DecisionStatus(str, Enum):
+    """Stable statuses persisted in decision logs and variant state."""
 
-Do not
-- Do not create ad hoc status strings in other modules.
-- Do not reuse codes for different meanings.
+    OK_APPLIED = "OK_APPLIED"
+    REQUIRES_CATEGORY_MAP = "REQUIRES_CATEGORY_MAP"
+    UNPRICEABLE_OVERSIZE_NO_MODEL = "UNPRICEABLE_OVERSIZE_NO_MODEL"
+    UNPRICEABLE_MISSING_DIMS = "UNPRICEABLE_MISSING_DIMS"
+    STALE_SNAPSHOT_SELL_STOP = "STALE_SNAPSHOT_SELL_STOP"
+    THIN_BUFFER_SELL_STOP = "THIN_BUFFER_SELL_STOP"
+    STRICT_REJECT_NEGATIVE_BUFFER = "STRICT_REJECT_NEGATIVE_BUFFER"
+    APPLY_BLOCK_SCHEMA_DRIFT = "APPLY_BLOCK_SCHEMA_DRIFT"
+    APPLY_BLOCK_ZERO_COUNTS = "APPLY_BLOCK_ZERO_COUNTS"
 
-Estimated implementation size
-- Target: ~220 lines (excluding tests, comments)
 
-Notes
-- All timestamps are UTC.
-- All DB queries must be parameterized.
-- No SELECT * anywhere.
-- Prefer created_at_utc, fallback posted_at_utc, never id for time ordering.
-- Fail fast on schema drift, zero-row anomalies, or strict verifier failures.
-"""
+# PASS is intentionally separate because it is a verifier result, not a persisted apply state.
+STRICT_PASS = "PASS"
+
+
+STATUS_TO_LOG_CODE = {
+    DecisionStatus.OK_APPLIED.value: "EWD-APPLY-001",
+    DecisionStatus.REQUIRES_CATEGORY_MAP.value: "EWD-FEE-010",
+    DecisionStatus.UNPRICEABLE_OVERSIZE_NO_MODEL.value: "EWD-SHIP-010",
+    DecisionStatus.UNPRICEABLE_MISSING_DIMS.value: "EWD-SHIP-010",
+    DecisionStatus.STALE_SNAPSHOT_SELL_STOP.value: "EWD-APPLY-030",
+    DecisionStatus.THIN_BUFFER_SELL_STOP.value: "EWD-APPLY-021",
+    DecisionStatus.STRICT_REJECT_NEGATIVE_BUFFER.value: "EWD-APPLY-020",
+    DecisionStatus.APPLY_BLOCK_SCHEMA_DRIFT.value: "EWD-APPLY-040",
+    DecisionStatus.APPLY_BLOCK_ZERO_COUNTS.value: "EWD-APPLY-041",
+}
+
+
+def is_sell_stop(status: str) -> bool:
+    """True when status implies qty=0 keep-listing behavior."""
+
+    return status in {
+        DecisionStatus.REQUIRES_CATEGORY_MAP.value,
+        DecisionStatus.UNPRICEABLE_OVERSIZE_NO_MODEL.value,
+        DecisionStatus.UNPRICEABLE_MISSING_DIMS.value,
+        DecisionStatus.STALE_SNAPSHOT_SELL_STOP.value,
+        DecisionStatus.THIN_BUFFER_SELL_STOP.value,
+        DecisionStatus.STRICT_REJECT_NEGATIVE_BUFFER.value,
+    }
+
+
+def is_block(status: str) -> bool:
+    """True when status blocks the full run."""
+
+    return status in {
+        DecisionStatus.APPLY_BLOCK_SCHEMA_DRIFT.value,
+        DecisionStatus.APPLY_BLOCK_ZERO_COUNTS.value,
+    }
